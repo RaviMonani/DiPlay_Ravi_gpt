@@ -6832,9 +6832,23 @@ open class CarPlayHostActivity : ComponentActivity() {
                     }
     
                     if (
-                        absY >= threshold &&
-                        absY >= absX * SETTINGS_SWIPE_DIRECTION_RATIO
+                        absX >= threshold &&
+                        absX >= absY * SETTINGS_SWIPE_DIRECTION_RATIO
                     ) {
+                        climateGestureTracking = false
+                        climateGestureConsumed = true
+                    
+                        // Three-finger horizontal swipe opens Settings only when
+                        // three fingers are the configured Settings gesture.
+                        if (gestureFingerCount == 3) {
+                            gestureSequenceActive = false
+                            gestureTracking = false
+                            openSettingsMenu()
+                            appendLog("Settings menu opened by three-finger horizontal swipe")
+                        }
+                    
+                        return true
+                    } {
                         // Preserve the existing vertical gesture actions.
                         climateGestureTracking = false
     
@@ -6939,17 +6953,29 @@ open class CarPlayHostActivity : ComponentActivity() {
                     pointerCentroid(event, horizontal = false) - gestureStartY
     
                 if (
+                    deltaX >= dp(SETTINGS_SWIPE_DISTANCE_DP) &&
+                    deltaX >= Math.abs(deltaY) * SETTINGS_SWIPE_DIRECTION_RATIO
+                ) {
+                    // LEFT or RIGHT opens Settings.
+                    gestureTracking = false
+                    gestureSequenceActive = false
+                    openSettingsMenu()
+                    appendLog("Settings menu opened by horizontal swipe")
+                    return true
+                }
+                
+                if (
                     Math.abs(deltaY) >= dp(SETTINGS_SWIPE_DISTANCE_DP) &&
                     Math.abs(deltaY) >= deltaX * SETTINGS_SWIPE_DIRECTION_RATIO
                 ) {
                     gestureTracking = false
-                    if (deltaY > 0) {
-                        gestureSequenceActive = false
-                        openSettingsMenu()
-                    } else {
-                        // Keep swallowing remaining finger-up events.
+                
+                    if (deltaY < 0) {
+                        // Preserve the existing UP action.
                         showTemporarySystemBars()
                     }
+                
+                    // DOWN is reserved for the independent three-finger climate gesture.
                     return true
                 }
             }
