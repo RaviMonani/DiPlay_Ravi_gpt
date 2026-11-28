@@ -709,6 +709,11 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var climatePopup: ClimatePopupView? = null
     private var gestureStartX = 0f
     private var gestureStartY = 0f
+    // Independent three-finger climate gesture tracking.
+    private var climateGestureTracking = false
+    private var climateGestureConsumed = false
+    private var climateGestureStartX = 0f
+    private var climateGestureStartY = 0f
     // With the settings swipe on, a new touch reaches the iPhone only after SETTINGS_SWIPE_HOLD_MILLIS,
     // a lift or a move past the touch slop. The swipe's other fingers land inside that time; a first
     // finger already pressed on the iPhone was released by the swipe and became a tap on what lay under it.
@@ -6780,16 +6785,120 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
     }
 
+
     private fun onHostTouch(view: View, event: MotionEvent): Boolean {
         if (menuOpen) return true
-
+    
+        // After a climate gesture is recognized, consume the remaining finger-up events.
+        if (climateGestureConsumed) {
+            if (
+                event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+            ) {
+                climateGestureConsumed = false
+            }
+            return true
+        }
+    
+        // Handle the independent three-finger gesture before the existing settings handler.
+        if (climateGestureTracking) {
+            // A fourth finger cancels climate tracking, allowing the configured four-finger
+            // vertical settings gesture to start below.
+            if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount > 3) {
+                climateGestureTracking = false
+            } else {
+                if (event.actionMasked == MotionEvent.ACTION_MOVE && event.pointerCount == 3) {
+                    val deltaX =
+                        pointerCentroid(event, horizontal = true) - climateGestureStartX
+                    val deltaY =
+                        pointerCentroid(event, horizontal = false) - climateGestureStartY
+    
+                    val absX = Math.abs(deltaX)
+                    val absY = Math.abs(deltaY)
+                    val threshold = dp(SETTINGS_SWIPE_DISTANCE_DP)
+    
+                    if (
+                        absX >= threshold &&
+                        absX >= absY * SETTINGS_SWIPE_DIRECTION_RATIO
+                    ) {
+                        // Either left or right opens the climate popup.
+                        climateGestureTracking = false
+                        climateGestureConsumed = true
+                        gestureSequenceActive = false
+                        gestureTracking = false
+                        climatePopup?.showForGesture()
+                        appendLog("Climate popup opened by three-finger horizontal swipe")
+                        return true
+                    }
+    
+                    if (
+                        absY >= threshold &&
+                        absY >= absX * SETTINGS_SWIPE_DIRECTION_RATIO
+                    ) {
+                        // Preserve the existing vertical gesture actions.
+                        climateGestureTracking = false
+    
+                        if (gestureFingerCount > 0) {
+                            if (deltaY > 0) {
+                                gestureSequenceActive = false
+                                gestureTracking = false
+                                openSettingsMenu()
+                            } else {
+                                gestureTracking = false
+                                showTemporarySystemBars()
+                            }
+                        } else {
+                            climateGestureConsumed = true
+                        }
+                        return true
+                    }
+                }
+    
+                // If one of the three fingers lifts before recognition, consume the
+                // remainder so no unmatched touch reaches CarPlay.
+                if (
+                    event.actionMasked == MotionEvent.ACTION_POINTER_UP ||
+                    event.actionMasked == MotionEvent.ACTION_UP ||
+                    event.actionMasked == MotionEvent.ACTION_CANCEL ||
+                    event.pointerCount != 3
+                ) {
+                    climateGestureTracking = false
+                    climateGestureConsumed =
+                        event.actionMasked != MotionEvent.ACTION_UP &&
+                        event.actionMasked != MotionEvent.ACTION_CANCEL
+                    return true
+                }
+    
+                return true
+            }
+        }
+    
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 gestureSequenceActive = false
                 gestureTracking = false
+                climateGestureTracking = false
             }
+    
             MotionEvent.ACTION_POINTER_DOWN -> {
-                if (gestureFingerCount > 0 && event.pointerCount == gestureFingerCount && !gestureSequenceActive) {
+                // Start climate tracking exactly when the third finger lands.
+                if (event.pointerCount == 3) {
+                    climateGestureTracking = true
+                    climateGestureStartX = pointerCentroid(event, horizontal = true)
+                    climateGestureStartY = pointerCentroid(event, horizontal = false)
+                    releaseCarPlayTouches()
+                    appendLog("Three-finger climate swipe tracking started")
+    
+                    // When the configured vertical gesture is also three fingers,
+                    // let its existing initialization run as well.
+                    if (gestureFingerCount != 3) return true
+                }
+    
+                if (
+                    gestureFingerCount > 0 &&
+                    event.pointerCount == gestureFingerCount &&
+                    !gestureSequenceActive
+                ) {
                     gestureSequenceActive = true
                     gestureTracking = true
                     gestureStartX = pointerCentroid(event, horizontal = true)
@@ -6800,13 +6909,19 @@ open class CarPlayHostActivity : ComponentActivity() {
                 }
             }
         }
-
+    
+        // Existing vertical settings gesture handling remains unchanged.
         if (gestureSequenceActive) {
-            if (event.actionMasked == MotionEvent.ACTION_POINTER_UP || event.pointerCount != gestureFingerCount) {
+            if (
+                event.actionMasked == MotionEvent.ACTION_POINTER_UP ||
+                event.pointerCount != gestureFingerCount
+            ) {
                 gestureTracking = false
             }
+    
             if (!gestureTracking || event.pointerCount != gestureFingerCount) {
-                if (event.actionMasked == MotionEvent.ACTION_UP ||
+                if (
+                    event.actionMasked == MotionEvent.ACTION_UP ||
                     event.actionMasked == MotionEvent.ACTION_CANCEL
                 ) {
                     gestureSequenceActive = false
@@ -6816,9 +6931,13 @@ open class CarPlayHostActivity : ComponentActivity() {
                 }
                 return true
             }
+    
             if (event.actionMasked == MotionEvent.ACTION_MOVE) {
-                val deltaX = Math.abs(pointerCentroid(event, horizontal = true) - gestureStartX)
-                val deltaY = pointerCentroid(event, horizontal = false) - gestureStartY
+                val deltaX =
+                    Math.abs(pointerCentroid(event, horizontal = true) - gestureStartX)
+                val deltaY =
+                    pointerCentroid(event, horizontal = false) - gestureStartY
+    
                 if (
                     Math.abs(deltaY) >= dp(SETTINGS_SWIPE_DISTANCE_DP) &&
                     Math.abs(deltaY) >= deltaX * SETTINGS_SWIPE_DIRECTION_RATIO
@@ -6828,8 +6947,7 @@ open class CarPlayHostActivity : ComponentActivity() {
                         gestureSequenceActive = false
                         openSettingsMenu()
                     } else {
-                        // Keep swallowing remaining finger-up events. Forwarding a release
-                        // without its matching press creates phantom taps inside CarPlay.
+                        // Keep swallowing remaining finger-up events.
                         showTemporarySystemBars()
                     }
                     return true
@@ -6837,14 +6955,17 @@ open class CarPlayHostActivity : ComponentActivity() {
             }
             return true
         }
-
+    
         val content = contentRect(view.width, view.height)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             touchOutsideContent = !content.contains(event.x, event.y)
         }
         if (touchOutsideContent) {
             // Ignore the entire touch sequence when it starts in a letterbox bar.
-            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            if (
+                event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+            ) {
                 touchOutsideContent = false
             }
             return true
@@ -6858,7 +6979,6 @@ open class CarPlayHostActivity : ComponentActivity() {
             MotionEvent.ACTION_POINTER_DOWN,
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_POINTER_UP,
-            // The unmasked action keeps the pointer index: ACTION_POINTER_UP(1), not always (0).
             MotionEvent.ACTION_CANCEL -> Log.i(
                 TAG,
                 "touch action=${MotionEvent.actionToString(event.action)} " +
@@ -6867,7 +6987,7 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         return true
     }
-
+        
     /** Releases every finger on the iPhone, and drops a touch that has not reached it yet. */
     private fun releaseCarPlayTouches() {
         dropHeldTouch()
