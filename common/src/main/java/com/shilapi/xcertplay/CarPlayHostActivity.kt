@@ -709,11 +709,6 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var climatePopup: ClimatePopupView? = null
     private var gestureStartX = 0f
     private var gestureStartY = 0f
-    // Independent three-finger climate gesture tracking.
-    private var climateGestureTracking = false
-    private var climateGestureConsumed = false
-    private var climateGestureStartX = 0f
-    private var climateGestureStartY = 0f
     // With the settings swipe on, a new touch reaches the iPhone only after SETTINGS_SWIPE_HOLD_MILLIS,
     // a lift or a move past the touch slop. The swipe's other fingers land inside that time; a first
     // finger already pressed on the iPhone was released by the swipe and became a tap on what lay under it.
