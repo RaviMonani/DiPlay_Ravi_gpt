@@ -22,6 +22,12 @@
         <meta-data
             android:name="BYD_SUPPORT_SPLIT_ACTIVITY"
             android:value="1" />
+        <activity
+            android:name="com.shilapi.xcertplay.ClimatePreviewActivity"
+            android:exported="true"
+            android:label="Climate UI Preview"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.Xcertplay" />
 
         <receiver
             android:name="com.shilapi.xcertplay.BootReceiver"
