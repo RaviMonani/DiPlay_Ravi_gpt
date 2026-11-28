@@ -2275,10 +2275,20 @@ open class CarPlayHostActivity : ComponentActivity() {
                 setMargins(0, dp(12), dp(12), 0)
             })
         }
+        // Climate popup is above CarPlay video/touch layer, but below settings
+        // and safe-area editor. It is GONE until a gesture or climate event occurs.
+        climatePopup = ClimatePopupView(this) { reason ->
+            appendLog("Climate popup dismissed: $reason")
+        }.also { popup ->
+            root.addView(popup, FrameLayout.LayoutParams(-1, -1))
+        }
+        
         settingsMenu = buildSettingsMenu().apply { visibility = View.GONE }
         root.addView(settingsMenu, FrameLayout.LayoutParams(-1, -1))
+        
         safeAreaEditor = buildSafeAreaEditor().apply { visibility = View.GONE }
         root.addView(safeAreaEditor, FrameLayout.LayoutParams(-1, -1))
+        
         videoView = video
         smoothVideo = AirPlayPersistence.loadSmoothVideo(this)
         directVideoOutput = AirPlayPersistence.loadDirectVideoOutput(this)
