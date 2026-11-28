@@ -686,6 +686,8 @@ open class CarPlayHostActivity : ComponentActivity() {
     private var settingsGestureHint: TextView? = null
     private var gestureSequenceActive = false
     private var gestureTracking = false
+    private var gestureTrackingFingerCount = 0
+    private var climatePopup: ClimatePopupView? = null
     private var gestureStartX = 0f
     private var gestureStartY = 0f
     // With the settings swipe on, a new touch reaches the iPhone only after SETTINGS_SWIPE_HOLD_MILLIS,
