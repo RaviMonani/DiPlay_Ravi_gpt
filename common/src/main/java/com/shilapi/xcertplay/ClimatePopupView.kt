@@ -198,7 +198,6 @@ class ClimatePopupView(
         status.text = message
         visibility = View.VISIBLE
         alpha = 1f
-        bringToFront()
         postDelayed(timeout, timeoutMs)
 
         Log.i(TAG, "Popup shown: reason=$reason timeoutMs=$timeoutMs")
