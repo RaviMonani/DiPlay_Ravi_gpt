@@ -186,6 +186,13 @@
             </intent-filter>
         </receiver>
 
+        <activity
+            android:name="com.shilapi.xcertplay.ClimatePreviewActivity"
+            android:exported="true"
+            android:label="Climate UI Preview"
+            android:screenOrientation="landscape"
+            android:theme="@style/Theme.Xcertplay" />
+
         <service
             android:name="com.shilapi.xcertplay.UsbAutoConfirmService"
             android:exported="true"
