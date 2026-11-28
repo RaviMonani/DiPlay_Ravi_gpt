@@ -6786,113 +6786,17 @@ open class CarPlayHostActivity : ComponentActivity() {
     }
 
 
+    
     private fun onHostTouch(view: View, event: MotionEvent): Boolean {
         if (menuOpen) return true
-    
-        // After a climate gesture is recognized, consume the remaining finger-up events.
-        if (climateGestureConsumed) {
-            if (
-                event.actionMasked == MotionEvent.ACTION_UP ||
-                event.actionMasked == MotionEvent.ACTION_CANCEL
-            ) {
-                climateGestureConsumed = false
-            }
-            return true
-        }
-    
-        // Handle the independent three-finger gesture before the existing settings handler.
-        if (climateGestureTracking) {
-            // A fourth finger cancels climate tracking, allowing the configured four-finger
-            // vertical settings gesture to start below.
-            if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount > 3) {
-                climateGestureTracking = false
-            } else {
-                if (event.actionMasked == MotionEvent.ACTION_MOVE && event.pointerCount == 3) {
-                    val deltaX =
-                        pointerCentroid(event, horizontal = true) - climateGestureStartX
-                    val deltaY =
-                        pointerCentroid(event, horizontal = false) - climateGestureStartY
-                
-                    val absX = Math.abs(deltaX)
-                    val absY = Math.abs(deltaY)
-                    val threshold = dp(SETTINGS_SWIPE_DISTANCE_DP)
-                
-                    // Three-finger LEFT or RIGHT opens Settings.
-                    if (
-                        absX >= threshold &&
-                        absX >= absY * SETTINGS_SWIPE_DIRECTION_RATIO
-                    ) {
-                        climateGestureTracking = false
-                        climateGestureConsumed = true
-                
-                        if (gestureFingerCount == 3) {
-                            gestureSequenceActive = false
-                            gestureTracking = false
-                            openSettingsMenu()
-                            appendLog("Settings menu opened by three-finger horizontal swipe")
-                        }
-                
-                        return true
-                    }
-                
-                    // Three-finger DOWN opens Climate; UP reveals system bars.
-                    if (
-                        absY >= threshold &&
-                        absY >= absX * SETTINGS_SWIPE_DIRECTION_RATIO
-                    ) {
-                        climateGestureTracking = false
-                        climateGestureConsumed = true
-                
-                        if (deltaY > 0) {
-                            climatePopup?.showForGesture()
-                            appendLog("Climate popup opened by three-finger downward swipe")
-                        } else {
-                            showTemporarySystemBars()
-                        }
-                
-                        return true
-                    }
-                }    
-                // If one of the three fingers lifts before recognition, consume the
-                // remainder so no unmatched touch reaches CarPlay.
-                if (
-                    event.actionMasked == MotionEvent.ACTION_POINTER_UP ||
-                    event.actionMasked == MotionEvent.ACTION_UP ||
-                    event.actionMasked == MotionEvent.ACTION_CANCEL ||
-                    event.pointerCount != 3
-                ) {
-                    climateGestureTracking = false
-                    climateGestureConsumed =
-                        event.actionMasked != MotionEvent.ACTION_UP &&
-                        event.actionMasked != MotionEvent.ACTION_CANCEL
-                    return true
-                }
-    
-                return true
-            }
-        }
     
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 gestureSequenceActive = false
                 gestureTracking = false
-                climateGestureTracking = false
             }
     
             MotionEvent.ACTION_POINTER_DOWN -> {
-                // Start climate tracking exactly when the third finger lands.
-                if (event.pointerCount == 3) {
-                    climateGestureTracking = true
-                    climateGestureStartX = pointerCentroid(event, horizontal = true)
-                    climateGestureStartY = pointerCentroid(event, horizontal = false)
-                    releaseCarPlayTouches()
-                    appendLog("Three-finger climate swipe tracking started")
-    
-                    // When the configured vertical gesture is also three fingers,
-                    // let its existing initialization run as well.
-                    if (gestureFingerCount != 3) return true
-                }
-    
                 if (
                     gestureFingerCount > 0 &&
                     event.pointerCount == gestureFingerCount &&
@@ -6903,13 +6807,12 @@ open class CarPlayHostActivity : ComponentActivity() {
                     gestureStartX = pointerCentroid(event, horizontal = true)
                     gestureStartY = pointerCentroid(event, horizontal = false)
                     releaseCarPlayTouches()
-                    appendLog("Settings swipe tracking started; fingers=$gestureFingerCount")
+                    appendLog("Gesture tracking started; fingers=$gestureFingerCount")
                     return true
                 }
             }
         }
     
-        // Existing vertical settings gesture handling remains unchanged.
         if (gestureSequenceActive) {
             if (
                 event.actionMasked == MotionEvent.ACTION_POINTER_UP ||
@@ -6925,48 +6828,54 @@ open class CarPlayHostActivity : ComponentActivity() {
                 ) {
                     gestureSequenceActive = false
                     gestureTracking = false
-                } else if (event.actionMasked == MotionEvent.ACTION_POINTER_UP) {
-                    gestureTracking = false
                 }
                 return true
             }
     
             if (event.actionMasked == MotionEvent.ACTION_MOVE) {
                 val deltaX =
-                    Math.abs(pointerCentroid(event, horizontal = true) - gestureStartX)
+                    pointerCentroid(event, horizontal = true) - gestureStartX
                 val deltaY =
                     pointerCentroid(event, horizontal = false) - gestureStartY
     
+                val absX = Math.abs(deltaX)
+                val absY = Math.abs(deltaY)
+                val threshold = dp(SETTINGS_SWIPE_DISTANCE_DP)
+    
+                // LEFT or RIGHT opens Settings.
                 if (
-                    deltaX >= dp(SETTINGS_SWIPE_DISTANCE_DP) &&
-                    deltaX >= Math.abs(deltaY) * SETTINGS_SWIPE_DIRECTION_RATIO
+                    absX >= threshold &&
+                    absX >= absY * SETTINGS_SWIPE_DIRECTION_RATIO
                 ) {
-                    // LEFT or RIGHT opens Settings.
                     gestureTracking = false
                     gestureSequenceActive = false
                     openSettingsMenu()
                     appendLog("Settings menu opened by horizontal swipe")
                     return true
                 }
-                
+    
+                // DOWN opens Climate; UP reveals system bars.
                 if (
-                    Math.abs(deltaY) >= dp(SETTINGS_SWIPE_DISTANCE_DP) &&
-                    Math.abs(deltaY) >= deltaX * SETTINGS_SWIPE_DIRECTION_RATIO
+                    absY >= threshold &&
+                    absY >= absX * SETTINGS_SWIPE_DIRECTION_RATIO
                 ) {
                     gestureTracking = false
-                
-                    if (deltaY < 0) {
-                        // Preserve the existing UP action.
+    
+                    if (deltaY > 0) {
+                        climatePopup?.showForGesture()
+                        appendLog("Climate popup opened by downward swipe")
+                    } else {
                         showTemporarySystemBars()
                     }
-                
-                    // DOWN is reserved for the independent three-finger climate gesture.
+    
                     return true
                 }
             }
+    
             return true
         }
-    
+
+
         val content = contentRect(view.width, view.height)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             touchOutsideContent = !content.contains(event.x, event.y)
