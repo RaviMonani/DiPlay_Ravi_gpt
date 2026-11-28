@@ -164,7 +164,7 @@ class ClimatePopupView(
     fun showForGesture() {
         show(
             timeoutMs = GESTURE_TIMEOUT_MS,
-            reason = "three-finger-swipe-down",
+            reason = "three-finger-horizontal-swipe",
             message = "Swipe opened climate"
         )
     }
