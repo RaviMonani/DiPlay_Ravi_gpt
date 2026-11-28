@@ -182,6 +182,25 @@ open class CarPlayHostActivity : ComponentActivity() {
     // The other CarPlay screen declaration opened in this one's place (CarPlayScreen).
     private var forwarded = false
 
+    /**
+     * Called by the future vehicle climate data listener whenever the driver
+     * changes an HVAC setting. Displays the popup for three seconds.
+     */
+    private fun onVehicleClimateChanged(
+        temperatureText: String,
+        detailsText: String
+    ) {
+        runOnUiThread {
+            climatePopup?.updateClimateValues(temperatureText, detailsText)
+            climatePopup?.showForClimateChange()
+            Log.i(
+                TAG,
+                "Vehicle climate change received: $temperatureText; $detailsText"
+            )
+            appendLog("Vehicle climate change received")
+        }
+    }
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocale.wrap(newBase))
     }
@@ -6423,6 +6442,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun openSettingsMenu() {
         cancelTemporarySystemBars()
         if (menuOpen) return
+        climatePopup?.dismiss("settings-open")
         releaseCarPlayTouches()
         loadPersistedSettings()
         settingsBaseline = captureSettingsBaseline()
