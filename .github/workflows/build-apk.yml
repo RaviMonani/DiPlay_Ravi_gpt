@@ -2,7 +2,7 @@ name: Build Debug APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "feature/climate-shortcut" ]
   workflow_dispatch: # Allows you to trigger the build manually with a button
 
 jobs:
