@@ -6812,62 +6812,47 @@ open class CarPlayHostActivity : ComponentActivity() {
                         pointerCentroid(event, horizontal = true) - climateGestureStartX
                     val deltaY =
                         pointerCentroid(event, horizontal = false) - climateGestureStartY
-    
+                
                     val absX = Math.abs(deltaX)
                     val absY = Math.abs(deltaY)
                     val threshold = dp(SETTINGS_SWIPE_DISTANCE_DP)
-    
-                    if (
-                        absX >= threshold &&
-                        absX >= absY * SETTINGS_SWIPE_DIRECTION_RATIO
-                    ) {
-                        // Either left or right opens the climate popup.
-                        climateGestureTracking = false
-                        climateGestureConsumed = true
-                        gestureSequenceActive = false
-                        gestureTracking = false
-                        climatePopup?.showForGesture()
-                        appendLog("Climate popup opened by three-finger horizontal swipe")
-                        return true
-                    }
-    
+                
+                    // Three-finger LEFT or RIGHT opens Settings.
                     if (
                         absX >= threshold &&
                         absX >= absY * SETTINGS_SWIPE_DIRECTION_RATIO
                     ) {
                         climateGestureTracking = false
                         climateGestureConsumed = true
-                    
-                        // Three-finger horizontal swipe opens Settings only when
-                        // three fingers are the configured Settings gesture.
+                
                         if (gestureFingerCount == 3) {
                             gestureSequenceActive = false
                             gestureTracking = false
                             openSettingsMenu()
                             appendLog("Settings menu opened by three-finger horizontal swipe")
                         }
-                    
-                        return true
-                    } {
-                        // Preserve the existing vertical gesture actions.
-                        climateGestureTracking = false
-    
-                        if (gestureFingerCount > 0) {
-                            if (deltaY > 0) {
-                                gestureSequenceActive = false
-                                gestureTracking = false
-                                openSettingsMenu()
-                            } else {
-                                gestureTracking = false
-                                showTemporarySystemBars()
-                            }
-                        } else {
-                            climateGestureConsumed = true
-                        }
+                
                         return true
                     }
-                }
-    
+                
+                    // Three-finger DOWN opens Climate; UP reveals system bars.
+                    if (
+                        absY >= threshold &&
+                        absY >= absX * SETTINGS_SWIPE_DIRECTION_RATIO
+                    ) {
+                        climateGestureTracking = false
+                        climateGestureConsumed = true
+                
+                        if (deltaY > 0) {
+                            climatePopup?.showForGesture()
+                            appendLog("Climate popup opened by three-finger downward swipe")
+                        } else {
+                            showTemporarySystemBars()
+                        }
+                
+                        return true
+                    }
+                }    
                 // If one of the three fingers lifts before recognition, consume the
                 // remainder so no unmatched touch reaches CarPlay.
                 if (
