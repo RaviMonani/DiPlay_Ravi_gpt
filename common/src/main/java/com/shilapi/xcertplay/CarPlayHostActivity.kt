@@ -191,7 +191,6 @@ open class CarPlayHostActivity : ComponentActivity() {
         detailsText: String
     ) {
         runOnUiThread {
-            climatePopup?.updateClimateValues(temperatureText, detailsText)
             climatePopup?.showForClimateChange()
             Log.i(
                 TAG,
@@ -2296,9 +2295,13 @@ open class CarPlayHostActivity : ComponentActivity() {
         }
         // Climate popup is above CarPlay video/touch layer, but below settings
         // and safe-area editor. It is GONE until a gesture or climate event occurs.
-        climatePopup = ClimatePopupView(this) { reason ->
-            appendLog("Climate popup dismissed: $reason")
-        }.also { popup ->
+        climatePopup = ClimatePopupView(this).also { popup ->
+            popup.onShownChanged = { shown, reason ->
+                if (!shown) {
+                    appendLog("Climate popup dismissed: $reason")
+                }
+            }
+        
             root.addView(popup, FrameLayout.LayoutParams(-1, -1))
         }
         
@@ -6442,7 +6445,7 @@ open class CarPlayHostActivity : ComponentActivity() {
     private fun openSettingsMenu() {
         cancelTemporarySystemBars()
         if (menuOpen) return
-        climatePopup?.dismiss("settings-open")
+        climatePopup?.dismiss(animated = false)
         releaseCarPlayTouches()
         loadPersistedSettings()
         settingsBaseline = captureSettingsBaseline()
