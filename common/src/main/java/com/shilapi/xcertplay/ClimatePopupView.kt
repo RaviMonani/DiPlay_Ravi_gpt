@@ -26,11 +26,6 @@ import kotlin.math.sin
  */
 class ClimatePopupView(context: Context, private val onDismissed: (String) -> Unit = {}) : FrameLayout(context) {
 
-    @Preview(widthDp = 1280, heightDp = 720, showBackground = true)
-    @Composable
-    fun ClimatePopupPreview() {
-        YourClimatePopupContent()
-    }
 
     private data class State(
         var driver: Int = 22, var passenger: Int = 22, var fan: Int = 3,
