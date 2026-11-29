@@ -112,6 +112,74 @@ class ClimatePopupView @JvmOverloads constructor(
 
     private var working: ClimateState = state
 
+    // ---------------------------------------------------------------- popup lifecycle
+    enum class ShowReason { CLIMATE_CHANGE, GESTURE }
+
+    /** Auto-dismiss delays; any touch or user change restarts the timer. 0 = never auto-dismiss. */
+    var climateChangeTimeoutMs: Long = 4000L
+    var gestureTimeoutMs: Long = 12000L
+
+    /** Fired when the popup becomes visible/hidden through show*()/dismiss(). */
+    var onShownChanged: ((shown: Boolean, reason: ShowReason?) -> Unit)? = null
+
+    /** true while visible. A freshly created view counts as shown; call dismiss(false) to start hidden. */
+    var isShowing: Boolean = true
+        private set
+
+    private var showReason: ShowReason? = null
+    private var timerArmed = false
+    private val autoDismiss = Runnable { dismiss() }
+
+    /** Brief popup after a hardware/vehicle climate change (knob, steering-wheel button). Short timeout. */
+    fun showForClimateChange() = show(ShowReason.CLIMATE_CHANGE)
+
+    /** Popup opened by a swipe/gesture. Longer timeout. */
+    fun showForGesture() = show(ShowReason.GESTURE)
+
+    fun show(reason: ShowReason) {
+        // a gesture-opened popup keeps its longer timeout even if a knob change arrives while it is open
+        if (!(isShowing && timerArmed && showReason == ShowReason.GESTURE && reason == ShowReason.CLIMATE_CHANGE)) showReason = reason
+        timerArmed = true
+        animate().cancel()
+        val wasShowing = isShowing && visibility == VISIBLE
+        isShowing = true
+        if (visibility != VISIBLE) {
+            alpha = 0f
+            translationY = 24f * resources.displayMetrics.density
+            visibility = VISIBLE
+        }
+        animate().alpha(1f).translationY(0f).setDuration(if (wasShowing) 120L else 180L).start()
+        if (!wasShowing) onShownChanged?.invoke(true, showReason)
+        kick()
+        restartIdleTimer()
+    }
+
+    fun dismiss(animated: Boolean = true) {
+        removeCallbacks(autoDismiss)
+        timerArmed = false
+        val was = isShowing && visibility == VISIBLE
+        val reason = showReason
+        isShowing = false
+        showReason = null
+        animate().cancel()
+        if (animated && was && isAttachedToWindow) {
+            animate().alpha(0f).translationY(16f * resources.displayMetrics.density).setDuration(160L)
+                .withEndAction { if (!isShowing) { visibility = GONE; translationY = 0f } }
+                .start()
+        } else {
+            alpha = 0f; translationY = 0f; visibility = GONE
+        }
+        if (was) onShownChanged?.invoke(false, reason)
+    }
+
+    /** Reset the auto-dismiss countdown (called on touch and on every user change). */
+    fun restartIdleTimer() {
+        if (!timerArmed || !isShowing) return
+        removeCallbacks(autoDismiss)
+        val t = if (showReason == ShowReason.GESTURE) gestureTimeoutMs else climateChangeTimeoutMs
+        if (t > 0L) postDelayed(autoDismiss, t)
+    }
+
     // ---------------------------------------------------------------- palette / ramps
     private class Palette(
         val bg: Int, val surface: Int, val line: Int, val text: Int, val textDim: Int,
@@ -962,6 +1030,7 @@ class ClimatePopupView @JvmOverloads constructor(
         working = n
         if (optimisticUpdates) state = n
         listener?.onClimateRequest(n, f)
+        restartIdleTimer()
         kick()
     }
 
@@ -1061,6 +1130,7 @@ class ClimatePopupView @JvmOverloads constructor(
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val x = e.x / u; val y = e.y / u
+        if (e.actionMasked == MotionEvent.ACTION_DOWN || e.actionMasked == MotionEvent.ACTION_UP) restartIdleTimer()
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
@@ -1096,6 +1166,6 @@ class ClimatePopupView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
-        removeCallbacks(repeater); lastNs = 0L
+        removeCallbacks(repeater); removeCallbacks(autoDismiss); animate().cancel(); lastNs = 0L
     }
 }
