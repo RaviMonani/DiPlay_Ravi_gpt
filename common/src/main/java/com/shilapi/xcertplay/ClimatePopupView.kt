@@ -25,6 +25,13 @@ import kotlin.math.sin
  * no vehicle HVAC/CAN commands are sent.
  */
 class ClimatePopupView(context: Context, private val onDismissed: (String) -> Unit = {}) : FrameLayout(context) {
+
+    @Preview(widthDp = 1280, heightDp = 720, showBackground = true)
+    @Composable
+    fun ClimatePopupPreview() {
+        YourClimatePopupContent()
+    }
+
     private data class State(
         var driver: Int = 22, var passenger: Int = 22, var fan: Int = 3,
         var vent: Int = 1, var ac: Boolean = true, var auto: Boolean = true,
